@@ -1,0 +1,206 @@
+# The Reese King cloud build (macOS only) - started from the The Reese King Builder ("2. Send to cloud"), or by pushing a
+# tag like v1.0.0. Windows is built on your own PC with the Builder.
+#   * One Intel Mac makes BOTH installers (Apple Silicon and Intel), so nothing waits for a free Apple Silicon Mac.
+#   * or pick a separate Apple Silicon Mac ("silicon" below): both build side by side, and if one fails the other
+#     makes the missing installer too ("Second try")
+#   * published to the release "build-release" / "build-dev" (or the tag's release)
+# Secrets (optional): MACOS_CERT_P12, MACOS_CERT_PASSWORD, MACOS_DEV_ID_APP, MACOS_DEV_ID_INSTALLER, APPLE_ID,
+# APPLE_TEAM_ID, APPLE_APP_PASSWORD
+name: build
+
+on:
+  workflow_dispatch:
+    inputs:
+      flavor:
+        description: "release = 30-day trial + OCR Audio license, dev = unlocked developer build"
+        required: false
+        default: release
+        type: choice
+        options: [ release, dev ]
+      plugins:
+        description: "Comma-separated plug-in folders (empty = all)"
+        required: false
+        default: ""
+      silicon:
+        description: "Mac for the Apple Silicon installer (intel-mac = made on the Intel Mac, none = skip it)"
+        required: false
+        default: intel-mac
+        type: choice
+        options: [ intel-mac, macos-26, macos-15, xcode-27, macos-latest, macos-15-xlarge, macos-26-xlarge, xcode-27-xlarge, macos-latest-xlarge, none ]
+      intel:
+        description: "Mac for the Intel installer (none = skip it)"
+        required: false
+        default: macos-26-intel
+        type: choice
+        options: [ macos-26-intel, macos-15-intel, macos-15-large, macos-26-large, macos-latest-large, none ]
+  push:
+    tags: [ "v*" ]
+
+# tools/mac-cloud.ps1 looks for exactly this title
+run-name: "The Reese King ${{ github.event.inputs.flavor || 'release' }} build: ${{ github.event.inputs.silicon || 'intel-mac' }} + ${{ github.event.inputs.intel || 'macos-26-intel' }}"
+
+permissions:
+  contents: write
+
+env:
+  FLAVOR: ${{ github.event.inputs.flavor || 'release' }}
+  PLUGINS: ${{ github.event.inputs.plugins || '' }}
+
+jobs:
+  plan:
+    name: Pick the Macs
+    runs-on: ubuntu-latest
+    outputs:
+      macs: ${{ steps.p.outputs.macs }}
+      want: ${{ steps.p.outputs.want }}
+    steps:
+      - id: p
+        env:
+          SILICON: ${{ github.event.inputs.silicon || 'intel-mac' }}
+          INTEL: ${{ github.event.inputs.intel || 'macos-26-intel' }}
+        run: |
+          job() { L="${L:+$L,}{\"label\":\"$1\",\"runner\":\"$2\",\"archs\":\"$3\",\"id\":\"$4\"}"; }
+          L=""
+          if [ "$SILICON" = intel-mac ]; then
+            if [ "$INTEL" = none ]; then job "Apple Silicon" macos-26-intel arm64 silicon; else job "Apple Silicon + Intel" "$INTEL" "x86_64 arm64" both; fi
+          else
+            [ "$SILICON" = none ] || job "Apple Silicon" "$SILICON" arm64 silicon
+            [ "$INTEL" = none ] || job "Intel" "$INTEL" x86_64 intel
+          fi
+          [ -n "$L" ] || { echo "::error::Pick at least one Mac."; exit 1; }
+          echo "macs=[$L]" >> "$GITHUB_OUTPUT"; echo "[$L]"
+          W=""; [ "$SILICON" = none ] || W="arm64"; [ "$INTEL" = none ] || W="${W:+$W }x86_64"
+          echo "want=$W" >> "$GITHUB_OUTPUT"
+
+  # Build, test and package on the same Mac, so there's no second wait for a Mac just to make the installer.
+  build-macos:
+    name: macOS ${{ matrix.label }} build
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.macs) }}
+    env:
+      DEVFLAG: ${{ (github.event.inputs.flavor == 'dev') && 'ON' || 'OFF' }}
+      MAC_NOTARIZE: ${{ secrets.APPLE_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, test, make the installer
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          MACOS_DEV_ID_APP: ${{ secrets.MACOS_DEV_ID_APP }}
+          MAC_INSTALLER_IDENTITY: ${{ secrets.MACOS_DEV_ID_INSTALLER }}
+        run: bash tools/ci/mac-all.sh "${{ matrix.archs }}"
+      - name: Notarize + staple (optional)
+        if: env.MAC_NOTARIZE == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          for pkg in out/*.pkg; do
+            xcrun notarytool submit "$pkg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+            xcrun stapler staple "$pkg"
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}      # also when only one of the two worked
+        with: { name: "installers-${{ matrix.id }}", path: out, retention-days: 7, overwrite: true, if-no-files-found: ignore }
+
+  check:
+    name: Check both installers
+    needs: [ plan, build-macos ]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    outputs:
+      arch: ${{ steps.c.outputs.arch }}
+      runner: ${{ steps.c.outputs.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: installers-*, path: got }
+      - id: c
+        env:
+          WANT: ${{ needs.plan.outputs.want }}
+          SILICON: ${{ github.event.inputs.silicon || 'intel-mac' }}
+          INTEL: ${{ github.event.inputs.intel || 'macos-26-intel' }}
+        run: |
+          have() { [ $1 = arm64 ] && n=AppleSilicon || n=Intel; ls got/*/*-macOS-$n*.pkg >/dev/null 2>&1; }
+          for a in arm64 x86_64; do have $a && echo "made: $a" || echo "not made: $a"; done
+          { [ "$WANT" = "arm64 x86_64" ] && [ "$SILICON" != intel-mac ]; } || exit 0      # needs two Macs
+          if have x86_64 && ! have arm64; then printf 'arch=arm64\nrunner=%s\n' "$INTEL" >> "$GITHUB_OUTPUT"; fi
+          if have arm64 && ! have x86_64; then printf 'arch=x86_64\nrunner=%s\n' "$SILICON" >> "$GITHUB_OUTPUT"; fi
+
+  # Only when exactly one is missing: the Mac that worked compiles it.
+  second-try:
+    name: Second try (${{ needs.check.outputs.arch }})
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.arch != '' }}
+    runs-on: ${{ needs.check.outputs.runner }}
+    timeout-minutes: 150
+    env:
+      DEVFLAG: ${{ (github.event.inputs.flavor == 'dev') && 'ON' || 'OFF' }}
+      MAC_NOTARIZE: ${{ secrets.APPLE_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, test, make the installer
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          MACOS_DEV_ID_APP: ${{ secrets.MACOS_DEV_ID_APP }}
+          MAC_INSTALLER_IDENTITY: ${{ secrets.MACOS_DEV_ID_INSTALLER }}
+        run: bash tools/ci/mac-all.sh "${{ needs.check.outputs.arch }}"
+      - name: Notarize + staple (optional)
+        if: env.MAC_NOTARIZE == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          for pkg in out/*.pkg; do
+            xcrun notarytool submit "$pkg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+            xcrun stapler staple "$pkg"
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}      # also when only one of the two worked
+        with: { name: "installers-second-try", path: out, retention-days: 7, overwrite: true, if-no-files-found: ignore }
+
+  publish:
+    name: Publish installers
+    needs: [ plan, build-macos, check, second-try ]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest       # only uploads files, no Mac needed
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: installers-*, path: release, merge-multiple: true }
+      - name: Is there anything to publish?
+        run: |
+          ls release/*.pkg || { echo "::error::No Mac finished an installer - see the red build job above."; exit 1; }
+          if ls release/*DEV-UNLOCKED* >/dev/null 2>&1; then
+            [ "$FLAVOR" = dev ] && [ "${{ github.ref_type }}" != tag ] || { echo "::error::An unlocked DEV installer can't go into this release."; exit 1; }
+          fi
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT: ${{ needs.plan.outputs.want }}
+        run: |
+          REPO="${{ github.repository }}"
+          if [ "${{ github.ref_type }}" = "tag" ]; then TAG="${{ github.ref_name }}"; else TAG="build-$FLAVOR"; fi
+          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$REPO" $([ "${{ github.ref_type }}" = "tag" ] || echo --prerelease) \
+              --title "The Reese King - $TAG" --notes "The Reese King macOS installers."
+          # take the old Mac files away first: old bundle / universal ones, and a kind that couldn't be made this time
+          OLD="macOS-Universal|Bundle-"
+          case " $WANT " in *" arm64 "*) OLD="$OLD|macOS-AppleSilicon" ;; esac
+          case " $WANT " in *" x86_64 "*) OLD="$OLD|macOS-Intel" ;; esac
+          for f in $(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' | grep -E "$OLD" || true); do
+            gh release delete-asset "$TAG" "$f" --repo "$REPO" --yes
+          done
+          gh release upload "$TAG" release/* --repo "$REPO" --clobber
+          gh release edit "$TAG" --repo "$REPO" --notes "The Reese King ($FLAVOR) - $(date -u '+%Y-%m-%d %H:%M UTC'). macOS-AppleSilicon = M-series Macs (macOS 11+), macOS-Intel = Intel Macs (macOS 10.13+). Every installer asks for the OCR Audio license key (or Skip)."
+          for a in $WANT; do
+            [ $a = arm64 ] && n=AppleSilicon || n=Intel
+            ls release/*-macOS-$n*.pkg >/dev/null 2>&1 || { echo "::error::The $n installer could not be made."; MISSING=1; }
+          done
+          [ -z "${MISSING:-}" ]

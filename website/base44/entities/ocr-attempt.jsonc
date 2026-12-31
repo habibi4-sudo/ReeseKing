@@ -1,0 +1,21 @@
+// Refused activations and key requests, for spotting abuse and slowing it down. Admin-only. Rows go away after 90 days.
+// Many rows with one "who" = one place trying a lot. Many "already_used" rows with one license_key = a key that is being passed around.
+{
+  "name": "OcrAttempt",
+  "type": "object",
+  "properties": {
+    "who":         { "type": "string", "description": "Internet address as a hash; the address itself isn't stored" },
+    "kind":        { "type": "string", "description": "activate or issue" },
+    "reason":      { "type": "string", "description": "invalid_key, already_used, revoked, asked" },
+    "license_key": { "type": "string" },
+    "machine_id":  { "type": "string" },
+    "at":          { "type": "number", "description": "Milliseconds since 1970" }
+  },
+  "required": ["kind", "at"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read":   { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

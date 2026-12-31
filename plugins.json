@@ -1,0 +1,19 @@
+{
+  "company": "OCR Audio",
+  "companyCode": "Ocra",
+  "bundleIdPrefix": "com.ocraudio.reeseking",
+  "suiteName": "The Reese King",
+  "version": "0.6.0",
+  "website": "",
+  "plugins": [
+    {
+      "number": 1,
+      "folder": "ReeseKing",
+      "name": "The Reese King",
+      "code": "RsKg",
+      "version": "0.6.0",
+      "category": "Synth",
+      "description": "Reese bass synthesizer: one beating speed on every key, locked to the tempo"
+    }
+  ]
+}

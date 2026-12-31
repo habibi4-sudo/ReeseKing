@@ -1,0 +1,156 @@
+// Written by art/make_layout.py from the 3D model: where everything sits on the 1600 x 1920 panel artwork. Don't edit by hand.
+#pragma once
+#include "Params.h"
+namespace layout
+{
+inline constexpr int W = 1600, H = 1920;
+enum Type { knob, led, vfader, hfader };
+//  knob: x y r = top of the cap, bx by rb = its base (they differ: the camera sees the knobs in perspective)
+//  fader: x y = lowest position, bx by = highest.   led: id -1 -2 -3 = the sequencer's NOTE / VEL / LEN pages, hit = clickable width
+struct Control { Type type; int id; float x, y, r, bx, by, rb, hit; };
+struct Screen { const char* id; float r[4]; };
+struct Key { int semi; bool black; float r[4]; };
+struct Crown { float x, y, r, gx, gy, gr; };      // orbit of the gem, then the glass
+inline constexpr Control controls[] {
+    { knob, king::w1, 440.3f, 359.1f, 23.9f, 443.1f, 367.5f, 27.6f, 0 },
+    { knob, king::oct1, 535.5f, 360.9f, 19.6f, 537.1f, 367.5f, 22.6f, 0 },
+    { knob, king::w2, 439.1f, 467.2f, 24.0f, 441.9f, 474.8f, 27.7f, 0 },
+    { knob, king::oct2, 534.6f, 468.8f, 19.6f, 536.2f, 474.8f, 22.7f, 0 },
+    { knob, king::voices, 288.5f, 562.6f, 19.7f, 291.7f, 568.1f, 22.8f, 0 },
+    { knob, king::spread, 370.8f, 562.6f, 19.7f, 373.4f, 568.1f, 22.8f, 0 },
+    { knob, king::mix, 453.0f, 562.6f, 19.7f, 455.2f, 568.1f, 22.8f, 0 },
+    { knob, king::drift, 535.3f, 562.6f, 19.7f, 536.9f, 568.1f, 22.8f, 0 },
+    { knob, king::cutoff, 1118.8f, 443.9f, 37.0f, 1115.3f, 454.7f, 42.5f, 0 },
+    { knob, king::bite, 1269.2f, 443.9f, 37.0f, 1264.1f, 454.7f, 42.5f, 0 },
+    { knob, king::fenv, 1064.7f, 562.6f, 19.7f, 1063.1f, 568.1f, 22.8f, 0 },
+    { knob, king::fkey, 1147.0f, 562.6f, 19.7f, 1144.8f, 568.1f, 22.8f, 0 },
+    { knob, king::fdrive, 1229.2f, 562.6f, 19.7f, 1226.6f, 568.1f, 22.8f, 0 },
+    { knob, king::ftype, 1311.5f, 562.6f, 19.7f, 1308.3f, 568.1f, 22.8f, 0 },
+    { led, king::lsync, 684.5f, 673.4f, 6.1f, 0, 0, 20.f, 85.0f },
+    { knob, king::lrate, 441.7f, 735.8f, 21.7f, 444.1f, 740.6f, 25.0f, 0 },
+    { knob, king::ldepth, 517.9f, 735.8f, 21.7f, 519.9f, 740.6f, 25.0f, 0 },
+    { knob, king::lamp, 594.2f, 735.8f, 21.7f, 595.6f, 740.6f, 25.0f, 0 },
+    { knob, king::lpitch, 670.5f, 735.8f, 21.7f, 671.4f, 740.6f, 25.0f, 0 },
+    { knob, king::lphase, 746.8f, 735.8f, 21.7f, 747.1f, 740.6f, 25.0f, 0 },
+    { led, king::seqon, 837.1f, 673.4f, 6.1f, 0, 0, 20.f, 165.0f },
+    { led, -1, 1156.4f, 673.4f, 6.1f, 0, 0, 20.f, 85.0f },
+    { led, -2, 1229.1f, 673.4f, 6.0f, 0, 0, 20.f, 85.0f },
+    { led, -3, 1301.8f, 673.4f, 6.1f, 0, 0, 20.f, 85.0f },
+    { knob, king::step, 1256.9f, 735.8f, 21.7f, 1253.8f, 740.6f, 25.0f, 0 },
+    { knob, king::swing, 1333.9f, 735.8f, 21.7f, 1330.2f, 740.6f, 25.0f, 0 },
+    { led, king::phon, 245.9f, 863.3f, 6.1f, 0, 0, 20.f, 125.0f },
+    { knob, king::phrate, 279.1f, 908.4f, 18.6f, 282.1f, 911.4f, 21.6f, 0 },
+    { knob, king::phdepth, 378.3f, 908.4f, 18.6f, 380.7f, 911.4f, 21.5f, 0 },
+    { led, king::chon, 479.8f, 863.3f, 6.1f, 0, 0, 20.f, 125.0f },
+    { knob, king::chrate, 514.8f, 908.4f, 18.6f, 516.4f, 911.4f, 21.5f, 0 },
+    { knob, king::chwidth, 613.9f, 908.4f, 18.6f, 615.0f, 911.4f, 21.5f, 0 },
+    { led, king::saon, 713.6f, 863.3f, 6.1f, 0, 0, 20.f, 125.0f },
+    { knob, king::saheat, 750.4f, 908.4f, 18.6f, 750.7f, 911.4f, 21.5f, 0 },
+    { knob, king::samix, 849.6f, 908.4f, 18.6f, 849.3f, 911.4f, 21.6f, 0 },
+    { led, king::dion, 947.5f, 863.3f, 6.1f, 0, 0, 20.f, 125.0f },
+    { knob, king::digain, 986.1f, 908.4f, 18.6f, 985.0f, 911.4f, 21.5f, 0 },
+    { knob, king::ditone, 1085.2f, 908.4f, 18.6f, 1083.6f, 911.4f, 21.5f, 0 },
+    { led, king::cron, 1181.3f, 863.3f, 6.1f, 0, 0, 20.f, 125.0f },
+    { knob, king::crbits, 1221.7f, 908.4f, 18.6f, 1219.3f, 911.4f, 21.5f, 0 },
+    { knob, king::crrate, 1320.9f, 908.4f, 18.6f, 1317.9f, 911.4f, 21.5f, 0 },
+    { led, king::noon, 243.6f, 1004.5f, 6.1f, 0, 0, 20.f, 125.0f },
+    { knob, king::nofreq, 273.0f, 1050.8f, 18.7f, 276.0f, 1053.0f, 21.6f, 0 },
+    { knob, king::nosweep, 366.0f, 1050.8f, 18.7f, 368.5f, 1053.0f, 21.6f, 0 },
+    { led, king::moon, 464.9f, 1004.5f, 6.1f, 0, 0, 20.f, 125.0f },
+    { knob, king::mofreq, 496.0f, 1050.8f, 18.7f, 497.8f, 1053.0f, 21.6f, 0 },
+    { knob, king::moblend, 589.0f, 1050.8f, 18.7f, 590.2f, 1053.0f, 21.6f, 0 },
+    { led, king::deon, 686.3f, 1004.5f, 6.1f, 0, 0, 20.f, 125.0f },
+    { knob, king::detime, 717.3f, 1050.8f, 18.7f, 717.8f, 1053.0f, 21.6f, 0 },
+    { knob, king::defdbk, 800.0f, 1050.8f, 18.7f, 800.0f, 1053.0f, 21.6f, 0 },
+    { knob, king::demix, 882.7f, 1050.8f, 18.7f, 882.2f, 1053.0f, 21.6f, 0 },
+    { led, king::reon, 976.0f, 1004.5f, 6.1f, 0, 0, 20.f, 125.0f },
+    { knob, king::resize, 1011.0f, 1050.8f, 18.7f, 1009.8f, 1053.0f, 21.6f, 0 },
+    { knob, king::remix, 1104.0f, 1050.8f, 18.7f, 1102.2f, 1053.0f, 21.6f, 0 },
+    { led, king::spon, 1197.3f, 1004.5f, 6.1f, 0, 0, 20.f, 125.0f },
+    { knob, king::sptype, 1234.0f, 1050.8f, 18.7f, 1231.5f, 1053.0f, 21.6f, 0 },
+    { knob, king::spmix, 1327.0f, 1050.8f, 18.7f, 1324.0f, 1053.0f, 21.6f, 0 },
+    { led, king::texon, 247.0f, 1151.8f, 6.2f, 0, 0, 20.f, 120.0f },
+    { knob, king::txlevel, 560.7f, 1224.0f, 21.3f, 562.3f, 1225.5f, 24.6f, 0 },
+    { knob, king::txpitch, 635.1f, 1224.0f, 21.3f, 636.2f, 1225.5f, 24.6f, 0 },
+    { knob, king::txstart, 709.5f, 1224.0f, 21.3f, 710.1f, 1225.5f, 24.6f, 0 },
+    { knob, king::txloop, 784.0f, 1224.0f, 21.3f, 784.1f, 1225.5f, 24.6f, 0 },
+    { led, king::txrev, 601.2f, 1151.8f, 6.1f, 0, 0, 20.f, 85.0f },
+    { led, king::txstretch, 724.1f, 1151.8f, 6.1f, 0, 0, 20.f, 85.0f },
+    { led, king::eqon, 911.3f, 1151.8f, 6.1f, 0, 0, 20.f, 140.0f },
+    { knob, king::eqlow, 1194.0f, 1224.0f, 21.3f, 1191.3f, 1225.5f, 24.6f, 0 },
+    { knob, king::eqmid, 1269.2f, 1224.0f, 21.3f, 1266.0f, 1225.5f, 24.6f, 0 },
+    { knob, king::eqhigh, 1344.3f, 1224.0f, 21.3f, 1340.6f, 1225.5f, 24.6f, 0 },
+    { vfader, king::aa, 249.3f, 1476.0f, 0, 250.8f, 1380.7f, 30.f, 0 },
+    { vfader, king::ad, 301.9f, 1476.0f, 0, 303.2f, 1380.7f, 30.f, 0 },
+    { vfader, king::as, 354.4f, 1476.0f, 0, 355.6f, 1380.7f, 30.f, 0 },
+    { vfader, king::ar, 406.9f, 1476.0f, 0, 408.0f, 1380.7f, 30.f, 0 },
+    { vfader, king::fa, 492.2f, 1476.0f, 0, 493.1f, 1380.7f, 30.f, 0 },
+    { vfader, king::fd, 544.7f, 1476.0f, 0, 545.4f, 1380.7f, 30.f, 0 },
+    { vfader, king::fs, 597.2f, 1476.0f, 0, 597.8f, 1380.7f, 30.f, 0 },
+    { vfader, king::fr, 649.8f, 1476.0f, 0, 650.2f, 1380.7f, 30.f, 0 },
+    { led, king::subon, 728.8f, 1351.4f, 6.2f, 0, 0, 20.f, 150.0f },
+    { hfader, king::sublevel, 750.4f, 1468.7f, 0, 907.9f, 1468.7f, 30.f, 0 },
+    { knob, king::subshape, 987.1f, 1419.3f, 21.5f, 985.8f, 1419.5f, 24.8f, 0 },
+    { knob, king::suboct, 1053.1f, 1419.3f, 21.4f, 1051.4f, 1419.5f, 24.8f, 0 },
+    { led, king::poly, 1298.0f, 1351.4f, 6.2f, 0, 0, 20.f, 85.0f },
+    { knob, king::glide, 1158.1f, 1422.2f, 21.5f, 1155.7f, 1422.4f, 24.8f, 0 },
+    { knob, king::width, 1232.9f, 1422.2f, 21.5f, 1230.0f, 1422.4f, 24.8f, 0 },
+    { knob, king::output, 1329.9f, 1420.7f, 29.1f, 1324.7f, 1420.9f, 33.5f, 0 }
+};
+inline constexpr Screen screens[] {
+    { "preset", { 949.0f, 123.8f, 378.0f, 58.3f } },
+    { "wave1", { 254.6f, 336.1f, 121.3f, 69.1f } },
+    { "wave2", { 252.9f, 443.2f, 121.7f, 69.5f } },
+    { "filter", { 1033.7f, 325.7f, 310.5f, 65.6f } },
+    { "lfo", { 246.8f, 705.4f, 135.2f, 95.4f } },
+    { "seq", { 834.4f, 698.3f, 365.7f, 102.4f } },
+    { "texture", { 238.9f, 1187.5f, 274.8f, 101.7f } },
+    { "eq", { 909.0f, 1187.5f, 235.2f, 101.7f } }
+};
+inline constexpr int presetScreen = 0, seqScreen = 5;
+inline constexpr Key keys[] {
+    { 0, false, { 292.4f, 1652.7f, 50.8f, 164.5f } },
+    { 1, true, { 327.1f, 1654.6f, 27.1f, 98.7f } },
+    { 2, false, { 345.6f, 1652.7f, 50.6f, 164.5f } },
+    { 3, true, { 380.7f, 1654.6f, 27.0f, 98.7f } },
+    { 4, false, { 398.8f, 1652.7f, 50.3f, 164.5f } },
+    { 5, false, { 452.1f, 1652.7f, 50.1f, 164.5f } },
+    { 6, true, { 487.9f, 1654.6f, 26.7f, 98.7f } },
+    { 7, false, { 505.3f, 1652.7f, 49.8f, 164.5f } },
+    { 8, true, { 541.5f, 1654.6f, 26.5f, 98.7f } },
+    { 9, false, { 558.5f, 1652.7f, 49.6f, 164.5f } },
+    { 10, true, { 595.1f, 1654.6f, 26.4f, 98.7f } },
+    { 11, false, { 611.7f, 1652.7f, 49.3f, 164.5f } },
+    { 12, false, { 664.9f, 1652.7f, 49.1f, 164.5f } },
+    { 13, true, { 702.3f, 1654.6f, 26.1f, 98.7f } },
+    { 14, false, { 718.1f, 1652.7f, 48.8f, 164.5f } },
+    { 15, true, { 755.9f, 1654.6f, 25.9f, 98.7f } },
+    { 16, false, { 771.4f, 1652.7f, 48.6f, 164.5f } },
+    { 17, false, { 824.6f, 1652.7f, 48.3f, 164.5f } },
+    { 18, true, { 863.2f, 1654.6f, 25.6f, 98.7f } },
+    { 19, false, { 877.8f, 1652.7f, 48.1f, 164.5f } },
+    { 20, true, { 916.8f, 1654.6f, 25.5f, 98.7f } },
+    { 21, false, { 931.0f, 1652.7f, 47.9f, 164.5f } },
+    { 22, true, { 970.4f, 1654.6f, 25.3f, 98.7f } },
+    { 23, false, { 984.2f, 1652.7f, 47.6f, 164.5f } },
+    { 24, false, { 1037.5f, 1652.7f, 47.3f, 164.5f } },
+    { 25, true, { 1077.6f, 1654.6f, 25.0f, 98.7f } },
+    { 26, false, { 1090.7f, 1652.7f, 47.1f, 164.5f } },
+    { 27, true, { 1131.2f, 1654.6f, 24.9f, 98.7f } },
+    { 28, false, { 1143.9f, 1652.7f, 46.9f, 164.5f } },
+    { 29, false, { 1197.1f, 1652.7f, 46.6f, 164.5f } },
+    { 30, true, { 1238.4f, 1654.6f, 24.6f, 98.7f } },
+    { 31, false, { 1250.3f, 1652.7f, 46.4f, 164.5f } },
+    { 32, true, { 1292.0f, 1654.6f, 24.4f, 98.7f } },
+    { 33, false, { 1303.5f, 1652.7f, 46.1f, 164.5f } },
+    { 34, true, { 1345.7f, 1654.6f, 24.3f, 98.7f } },
+    { 35, false, { 1356.8f, 1652.7f, 45.9f, 164.5f } },
+    { 36, false, { 1410.0f, 1652.7f, 45.6f, 164.5f } }
+};
+inline constexpr float wheels[2][4] { { 155.2f, 1669.4f, 27.9f, 131.2f }, { 222.9f, 1669.4f, 27.6f, 131.2f } };
+inline constexpr float skinButton[4] { 699.7f, 130.7f, 97.4f, 43.0f }, menuButton[4] { 812.9f, 130.7f, 97.3f, 43.0f };
+inline constexpr float licenseButton[4] { 1280.1f, 1580.6f, 195.7f, 47.4f }, licenseLed[3] { 1308.3f, 1604.4f, 6.4f };
+inline constexpr Crown crown { 800.0f, 427.2f, 128.4f, 800.0f, 445.5f, 98.4f };
+inline constexpr float crownBox[4] { 592.0f, 253.0f, 417.0f, 408.0f };
+inline constexpr float keysTop = 1560;
+}

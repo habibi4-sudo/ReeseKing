@@ -1,0 +1,38 @@
+# Release check on Windows, Mac and Linux: builds the plug-in, runs every test and pluginval. Start it by hand (Actions > test > Run workflow);
+# it uses about 20 minutes per system of your GitHub allowance, and Mac minutes count tenfold in private repositories.
+name: test
+on:
+  workflow_dispatch:
+    inputs:
+      systems:
+        description: "Where to test"
+        default: '["windows-latest"]'
+        type: choice
+        options: [ '["windows-latest"]', '["windows-latest","macos-latest"]', '["windows-latest","macos-latest","ubuntu-latest"]' ]
+run-name: "The Reese King tests"
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event.inputs.systems) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build xvfb libasound2-dev libx11-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev
+      - name: pluginval
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in Windows) F=Windows X=pluginval.exe;; macOS) F=macOS X=pluginval.app/Contents/MacOS/pluginval;; *) F=Linux X=pluginval;; esac
+          curl -L -o pv.zip "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_$F.zip" && mkdir -p pv && (cd pv && unzip -q ../pv.zip 2>/dev/null || 7z x ../pv.zip >/dev/null)
+          echo "PLUGINVAL=$PWD/pv/$X" >> "$GITHUB_ENV"
+      - name: Release check
+        shell: bash
+        run: if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a sh tools/ci/release-check.sh; else sh tools/ci/release-check.sh; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "results-${{ runner.os }}", path: build-check/results }
